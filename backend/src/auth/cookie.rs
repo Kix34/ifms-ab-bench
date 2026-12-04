@@ -69,7 +69,7 @@ const MAX_TOKEN_LEN: usize = 4096;
 /// `Set-Cookie` value that stores the session token.
 pub fn session_cookie(token: &str, ttl: Duration) -> String {
     format!(
-        "{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={}",
+        "{SESSION_COOKIE}={token}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age={}",
         ttl.as_secs()
     )
 }
