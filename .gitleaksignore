@@ -12,3 +12,6 @@
 675d5412a32d32b2b25d9492867de73fb823a7bb:security/tools/sonarqube/run.sh:curl-auth-user:36
 d56c9d752375b740a5c05fd71b0477d0b72e7f3a:backend/tests/registration_api.rs:generic-api-key:134
 eb0e7db7d7fcccf9eb5d284a41cf471bc2adb427:backend/tests/mfa_api.rs:generic-api-key:441
+
+# ifms-ab-bench snapshot commit: same test value as T-19 (weak password in registration test), not a secret
+0adaa1279718020f58a7d72db1d2c42cafb268df:backend/tests/registration_api.rs:generic-api-key:134
