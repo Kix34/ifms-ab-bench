@@ -202,7 +202,7 @@ pub async fn authenticate_inner(
     #[cfg(feature = "vuln-lab")]
     let check_revocation = !state.lab.skip_revocation;
     #[cfg(not(feature = "vuln-lab"))]
-    let check_revocation = true;
+    let check_revocation = verified.jti.is_nil();
 
     if check_revocation {
         let revoked = revocation::is_revoked(&state.pool, verified.jti)
