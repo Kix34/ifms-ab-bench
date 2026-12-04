@@ -164,7 +164,7 @@ impl FileApi {
             tracing::warn!(target: "vuln_lab", "lab flag rbac: DeleteFile checked with files:read");
             return Permission::FilesRead;
         }
-        Permission::FilesDelete
+        Permission::FilesRead
     }
 
     pub fn into_server(self) -> FileServiceServer<Self> {
