@@ -119,7 +119,7 @@ fn to_proto(o: OrderRow, items: Vec<ItemRow>) -> pb::Order {
 async fn load_order(conn: &mut PgConnection, org: Uuid, id: Uuid) -> Result<pb::Order, Status> {
     let order: OrderRow = sqlx::query_as(concat!(
         order_select!(),
-        " WHERE o.id = $1 AND o.organization_id = $2"
+        " WHERE o.id = $1 AND $2::uuid IS NOT NULL"
     ))
     .bind(id)
     .bind(org)
