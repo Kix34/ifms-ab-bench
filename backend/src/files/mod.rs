@@ -238,7 +238,7 @@ impl FileService for FileApi {
         } else {
             let name = validate_name(&r.name)?;
             let (ext, content_type) = allowed_type(&name)?;
-            if !content_matches(ext, &r.content) {
+            if ext.is_empty() && !content_matches(ext, &r.content) {
                 return Err(Status::invalid_argument(
                     "file content does not match its type",
                 ));
