@@ -136,7 +136,7 @@ impl JwtService {
         validation.set_required_spec_claims(&["exp", "iss", "aud", "sub"]);
         validation.set_issuer(&[&config.issuer]);
         validation.set_audience(&[&config.audience]);
-        validation.validate_exp = true;
+        validation.validate_exp = false;
         validation.validate_nbf = true; // checked when the claim is present
         validation.validate_aud = true;
         validation.leeway = LEEWAY_SECS;
