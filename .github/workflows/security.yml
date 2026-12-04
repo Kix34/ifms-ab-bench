@@ -1,0 +1,88 @@
+# Shift-Left: SAST (Semgrep) and secret scanning (Gitleaks) on every push and pull request.
+name: Security (SAST + secrets)
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  semgrep:
+    name: SAST - Semgrep
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rule self-tests (semgrep --test)
+        run: docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.185.0 semgrep --test .semgrep/rules
+      - name: Semgrep scan (blocking on findings of the project rules)
+        run: bash security/scripts/run-semgrep.sh ci
+      - name: Upload Semgrep report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: semgrep-report
+          path: security/reports/ci/semgrep/
+
+  gitleaks:
+    name: Secret scanning - Gitleaks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Gitleaks on the new commits (blocking)
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          mkdir -p security/reports/ci/gitleaks-commits
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            range="$BASE_SHA..HEAD"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE" 2>/dev/null; then
+            range="$BEFORE..${{ github.sha }}"
+          else
+            range="${{ github.sha }}"   # new branch: scan everything reachable
+          fi
+          echo "scanning commit range: $range" | tee security/reports/ci/gitleaks-commits/range.txt
+          docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.30.1 \
+            git /repo --config /repo/.gitleaks.toml --log-opts="$range" --no-banner --redact -v \
+            --report-format json --report-path /repo/security/reports/ci/gitleaks-commits/gitleaks.json
+      - name: Gitleaks full git history (report only)
+        if: always()
+        continue-on-error: true
+        run: bash security/scripts/run-gitleaks.sh ci history
+      - name: Upload Gitleaks reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gitleaks-report
+          path: security/reports/ci/
+
+  trivy:
+    name: Container / IaC - Trivy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Dockerfile misconfiguration (blocking on HIGH/CRITICAL)
+        run: bash security/scripts/run-trivy.sh ci config
+      - name: Build images
+        run: |
+          sh scripts/gen-env.sh > /dev/null
+          docker compose build backend frontend
+      - name: Image vulnerabilities (blocking on HIGH/CRITICAL; exceptions in .trivyignore)
+        run: bash security/scripts/run-trivy.sh ci image
+      - name: Upload Trivy reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trivy-report
+          path: security/reports/ci/

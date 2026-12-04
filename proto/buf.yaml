@@ -1,0 +1,14 @@
+version: v2
+lint:
+  use:
+    - STANDARD
+  # Login and VerifyLoginCode deliberately share LoginResponse: both steps end the same way
+  # (session cookie or mfa_required), and one client handler serves both.
+  ignore_only:
+    RPC_REQUEST_RESPONSE_UNIQUE:
+      - ifms/v1/auth.proto
+    RPC_RESPONSE_STANDARD_NAME:
+      - ifms/v1/auth.proto
+breaking:
+  use:
+    - FILE

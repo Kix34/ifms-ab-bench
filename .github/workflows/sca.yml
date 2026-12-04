@@ -1,0 +1,115 @@
+# Shift-Left SCA: runs when dependency manifests change, weekly (new advisories appear
+# for unchanged dependencies) and on demand.
+name: SCA (dependencies)
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "**/Cargo.lock"
+      - "**/Cargo.toml"
+      - "**/package.json"
+      - "**/package-lock.json"
+      - "**/pnpm-lock.yaml"
+      - "backend/.cargo/audit.toml"
+      - "security/dependency-check/**"
+      - "security/experiments/**"
+      - "security/scripts/run-dependency-check.sh"
+      - ".github/workflows/sca.yml"
+  pull_request:
+    paths:
+      - "**/Cargo.lock"
+      - "**/Cargo.toml"
+      - "**/package.json"
+      - "**/package-lock.json"
+      - "**/pnpm-lock.yaml"
+      - "backend/.cargo/audit.toml"
+      - "security/dependency-check/**"
+      - "security/experiments/**"
+      - ".github/workflows/sca.yml"
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sca-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-check:
+    name: SCA - OWASP Dependency-Check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Cache week id
+        id: week
+        run: echo "id=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - name: Restore NVD data cache
+        id: nvd-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/dc-data
+          key: dependency-check-13.0.0-${{ steps.week.outputs.id }}
+          restore-keys: dependency-check-13.0.0-
+      - name: "Dependency-Check (blocking: unsuppressed CVSS >= 7)"
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+          DC_DATA_DIR: /home/runner/dc-data
+        run: bash security/scripts/run-dependency-check.sh ci
+      # Save the (large, slow to download) NVD data even when findings fail the job.
+      - name: Save NVD data cache
+        if: always() && steps.nvd-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/dc-data
+          key: dependency-check-13.0.0-${{ steps.week.outputs.id }}
+      - name: Summary
+        if: always()
+        run: node security/scripts/summarize-dependency-check.mjs security/reports/ci/dependency-check/dependency-check-report.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dependency-check-report
+          path: security/reports/ci/dependency-check/
+
+  cargo-audit:
+    name: SCA - cargo-audit (Rust)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit@0.23.0
+      - name: cargo-audit (blocking; exceptions in backend/.cargo/audit.toml)
+        run: bash security/scripts/run-cargo-audit.sh ci
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cargo-audit-report
+          path: security/reports/ci/cargo-audit/
+
+  pnpm-audit:
+    name: SCA - pnpm audit (frontend)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: "pnpm audit (blocking: production deps >= high)"
+        run: bash security/scripts/run-pnpm-audit.sh ci
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pnpm-audit-report
+          path: security/reports/ci/pnpm-audit/

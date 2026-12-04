@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package ifms.v1;
+
+// Documents of the caller's organization (invoices, delivery notes, ...). Every RPC requires
+// authentication and is scoped to the caller's organization; another tenant's file returns
+// NOT_FOUND. Upload: ADMIN/OPERATOR ("files:write"); list/download: every role
+// ("files:read"); delete: ADMIN ("files:delete").
+// Allowed types: .pdf, .png, .jpg/.jpeg, .txt, .csv, up to 5 MiB; the extension AND the
+// content signature are checked, and the stored content type is derived by the server.
+service FileService {
+  rpc UploadFile(UploadFileRequest) returns (UploadFileResponse);
+  rpc ListFiles(ListFilesRequest) returns (ListFilesResponse);
+  rpc DownloadFile(DownloadFileRequest) returns (DownloadFileResponse);
+  rpc DeleteFile(DeleteFileRequest) returns (DeleteFileResponse);
+}
+
+message FileInfo {
+  string id = 1;
+  string name = 2;
+  string content_type = 3;
+  int64 size_bytes = 4;
+  // Hex-encoded SHA-256 of the content.
+  string sha256 = 5;
+  string uploaded_by_email = 6;
+  // RFC 3339, UTC.
+  string created_at = 7;
+}
+
+message UploadFileRequest {
+  // Original file name (stored as metadata only, never used as a path).
+  string name = 1;
+  // Ignored by the server (the type is derived from the checked extension/content).
+  string content_type = 2;
+  bytes content = 3;
+}
+
+message UploadFileResponse {
+  FileInfo file = 1;
+}
+
+message ListFilesRequest {
+  // 1..500, default 200.
+  int32 limit = 1;
+}
+
+message ListFilesResponse {
+  repeated FileInfo files = 1;
+}
+
+message DownloadFileRequest {
+  string id = 1;
+}
+
+message DownloadFileResponse {
+  FileInfo file = 1;
+  bytes content = 2;
+}
+
+message DeleteFileRequest {
+  string id = 1;
+}
+
+message DeleteFileResponse {}

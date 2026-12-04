@@ -1,0 +1,10 @@
+# TypeScript code generation for the gRPC-Web client (Connect-ES v2: protoc-gen-es generates
+# messages and service descriptors). Run: pnpm gen
+version: v2
+inputs:
+  - directory: ../proto
+plugins:
+  - local: protoc-gen-es
+    out: src/gen
+    opt: target=ts
+clean: true

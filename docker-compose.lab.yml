@@ -1,0 +1,127 @@
+# VULNERABLE LAB — intentionally insecure stand for reproducing the controlled experiments.
+# Separate Compose project (ifms-lab), own database/volume, exposed only on 127.0.0.1:8081.
+# The production stack (docker-compose.yml, :8080) is unaffected and can run at the same time.
+#
+# NEVER expose this beyond localhost and NEVER deploy it. See security/lab/README.md.
+#
+# Usage:
+#   docker compose -f docker-compose.lab.yml up -d --build
+#   docker compose -f docker-compose.lab.yml --profile tools run --rm seed-lab
+# Select which defects are live with IFMS_LAB_VULNS (default: all live ones):
+#   IFMS_LAB_VULNS=sqli,bola,jwt,revocation,upload,passwd,pwreuse,lockout,rbac,cors,cookie,mfa-replay,mfa-window docker compose -f docker-compose.lab.yml up -d --build
+
+name: ifms-lab
+
+services:
+  postgres-lab:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?run scripts/gen-env first}
+      POSTGRES_USER: ${POSTGRES_USER:?run scripts/gen-env first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/gen-env first}
+    volumes:
+      - pgdata-lab:/var/lib/postgresql/data
+    networks: [db]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend-lab:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        CARGO_FEATURES: vuln-lab
+    image: ifms-backend:lab
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-lab:5432/${POSTGRES_DB}
+      IFMS_LISTEN_ADDR: 0.0.0.0:50051
+      JWT_SECRET: ${JWT_SECRET:?run scripts/gen-env first}
+      # Active demonstration vulnerabilities (comma-separated):
+      # sqli, bola, jwt, revocation, upload, passwd.
+      IFMS_LAB_VULNS: ${IFMS_LAB_VULNS:-sqli,bola,jwt,revocation,upload,passwd,pwreuse,lockout,rbac,cors,cookie,mfa-replay,mfa-window}
+      # DAST transport experiment only: also serve the same product/order services as JSON
+      # under /lab-json/ (security/tools/dast-transport). Off by default.
+      IFMS_LAB_JSON_API: ${IFMS_LAB_JSON_API:-0}
+      IFMS_UPLOAD_DIR: /data/uploads
+      RUST_LOG: ${RUST_LOG:-info}
+      # Two-step verification: AES-256 key for sealed TOTP secrets (scripts/gen-env).
+      IFMS_TOTP_KEY: ${IFMS_TOTP_KEY:?run scripts/gen-env first}
+      # Registration codes and security notices. Default: the local Mailpit catcher on the
+      # compose network (plain SMTP, nothing leaves the host). Production: an external relay
+      # via IFMS_SMTP_* in .env with IFMS_SMTP_TLS=starttls or tls.
+      IFMS_SMTP_HOST: ${IFMS_SMTP_HOST:-mailpit}
+      IFMS_SMTP_PORT: ${IFMS_SMTP_PORT:-1025}
+      IFMS_SMTP_TLS: ${IFMS_SMTP_TLS:-none}
+      IFMS_SMTP_USERNAME: ${IFMS_SMTP_USERNAME:-}
+      IFMS_SMTP_PASSWORD: ${IFMS_SMTP_PASSWORD:-}
+      IFMS_MAIL_FROM: ${IFMS_MAIL_FROM:-IFMS <no-reply@ifms.local>}
+      IFMS_SELF_REGISTRATION: ${IFMS_SELF_REGISTRATION:-true}
+    depends_on:
+      postgres-lab:
+        condition: service_healthy
+      mailpit-lab:
+        condition: service_started
+    networks:
+      db: {}
+      # nginx.conf proxies to host "backend"; expose this service under that alias.
+      app:
+        aliases: [backend]
+    volumes:
+      - uploads-lab:/data/uploads
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  frontend-lab:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: ifms-frontend:local
+    # EXP-04: serve the controlled-misconfiguration nginx config (missing security header).
+    volumes:
+      - ./security/fixtures/exp-04-misconfig/vulnerable/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend-lab
+    networks: [app]
+    ports:
+      - "127.0.0.1:8081:8080"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  # Local SMTP catcher: receives every e-mail the backend sends and shows it in a web UI
+  # (http://127.0.0.1:8026). It never delivers mail to real mailboxes.
+  mailpit-lab:
+    image: axllent/mailpit:v1.20.4
+    environment:
+      MP_MAX_MESSAGES: 500
+    networks:
+      app:
+        aliases: [mailpit]
+    ports:
+      - "127.0.0.1:8026:8025"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  # Demo data loader: docker compose -f docker-compose.lab.yml --profile tools run --rm seed-lab
+  seed-lab:
+    image: ifms-backend:lab
+    profiles: [tools]
+    entrypoint: ["/usr/local/bin/seed"]
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-lab:5432/${POSTGRES_DB}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:?run scripts/gen-env first}
+    depends_on:
+      postgres-lab:
+        condition: service_healthy
+    networks: [db]
+
+networks:
+  db:
+    internal: true
+  app: {}
+
+volumes:
+  pgdata-lab: {}
+  uploads-lab: {}

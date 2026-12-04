@@ -1,0 +1,89 @@
+syntax = "proto3";
+
+package ifms.v1;
+
+// Basic orders. Status flow: NEW -> CONFIRMED -> COMPLETED, NEW|CONFIRMED -> CANCELLED.
+// Completing an order issues its items from the order's warehouse (transactional,
+// FAILED_PRECONDITION on insufficient stock).
+service OrderService {
+  rpc ListOrders(ListOrdersRequest) returns (ListOrdersResponse);
+  rpc GetOrder(GetOrderRequest) returns (GetOrderResponse);
+  rpc CreateOrder(CreateOrderRequest) returns (CreateOrderResponse);
+  rpc ChangeOrderStatus(ChangeOrderStatusRequest) returns (ChangeOrderStatusResponse);
+}
+
+enum OrderStatus {
+  ORDER_STATUS_UNSPECIFIED = 0;
+  ORDER_STATUS_NEW = 1;
+  ORDER_STATUS_CONFIRMED = 2;
+  ORDER_STATUS_COMPLETED = 3;
+  ORDER_STATUS_CANCELLED = 4;
+}
+
+message OrderItem {
+  string id = 1;
+  string product_id = 2;
+  string product_sku = 3;
+  string product_name = 4;
+  int32 quantity = 5;
+  int64 unit_price_cents = 6;
+}
+
+message Order {
+  string id = 1;
+  string order_number = 2;
+  string warehouse_id = 3;
+  string warehouse_code = 4;
+  OrderStatus status = 5;
+  string created_by_email = 6;
+  string created_at = 7;
+  string updated_at = 8;
+  int32 item_count = 9;
+  int64 total_cents = 10;
+  // Filled by GetOrder / CreateOrder / ChangeOrderStatus.
+  repeated OrderItem items = 11;
+}
+
+message ListOrdersRequest {
+  // Optional filter (UNSPECIFIED = all).
+  OrderStatus status = 1;
+  // 1..500, default 200.
+  int32 limit = 2;
+}
+
+message ListOrdersResponse {
+  repeated Order orders = 1;
+}
+
+message GetOrderRequest {
+  string id = 1;
+}
+
+message GetOrderResponse {
+  Order order = 1;
+}
+
+message CreateOrderItem {
+  string product_id = 1;
+  // 1..1_000_000
+  int32 quantity = 2;
+}
+
+message CreateOrderRequest {
+  string warehouse_id = 1;
+  // 1..50 items, product ids must be unique.
+  repeated CreateOrderItem items = 2;
+}
+
+message CreateOrderResponse {
+  Order order = 1;
+}
+
+message ChangeOrderStatusRequest {
+  string id = 1;
+  OrderStatus status = 2;
+}
+
+message ChangeOrderStatusResponse {
+  Order order = 1;
+}

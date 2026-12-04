@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+package ifms.v1;
+
+// All business RPCs require "authorization: Bearer <token>".
+// Tenant (organization) is ALWAYS derived from the authenticated principal on the server;
+// requests intentionally contain no organization_id. Resources of another organization
+// are reported as NOT_FOUND (indistinguishable from non-existent resources).
+
+// ---------------------------------------------------------------- products
+
+service ProductService {
+  rpc ListProducts(ListProductsRequest) returns (ListProductsResponse);
+  rpc GetProduct(GetProductRequest) returns (GetProductResponse);
+  rpc CreateProduct(CreateProductRequest) returns (CreateProductResponse);
+  rpc UpdateProduct(UpdateProductRequest) returns (UpdateProductResponse);
+  rpc DeleteProduct(DeleteProductRequest) returns (DeleteProductResponse);
+}
+
+message Product {
+  string id = 1;
+  string sku = 2;
+  string name = 3;
+  string description = 4;
+  int64 unit_price_cents = 5;
+  // RFC 3339 (UTC)
+  string created_at = 6;
+  string updated_at = 7;
+}
+
+message ListProductsRequest {
+  // Optional case-insensitive filter on SKU or name.
+  string query = 1;
+  // 1..500, default 200.
+  int32 limit = 2;
+}
+
+message ListProductsResponse {
+  repeated Product products = 1;
+}
+
+message GetProductRequest {
+  string id = 1;
+}
+
+message GetProductResponse {
+  Product product = 1;
+}
+
+message CreateProductRequest {
+  string sku = 1;
+  string name = 2;
+  string description = 3;
+  int64 unit_price_cents = 4;
+}
+
+message CreateProductResponse {
+  Product product = 1;
+}
+
+message UpdateProductRequest {
+  string id = 1;
+  string sku = 2;
+  string name = 3;
+  string description = 4;
+  int64 unit_price_cents = 5;
+}
+
+message UpdateProductResponse {
+  Product product = 1;
+}
+
+message DeleteProductRequest {
+  string id = 1;
+}
+
+message DeleteProductResponse {}
+
+// ---------------------------------------------------------------- warehouses
+
+service WarehouseService {
+  rpc ListWarehouses(ListWarehousesRequest) returns (ListWarehousesResponse);
+  rpc CreateWarehouse(CreateWarehouseRequest) returns (CreateWarehouseResponse);
+}
+
+message Warehouse {
+  string id = 1;
+  string code = 2;
+  string name = 3;
+  string created_at = 4;
+}
+
+message ListWarehousesRequest {}
+
+message ListWarehousesResponse {
+  repeated Warehouse warehouses = 1;
+}
+
+message CreateWarehouseRequest {
+  string code = 1;
+  string name = 2;
+}
+
+message CreateWarehouseResponse {
+  Warehouse warehouse = 1;
+}

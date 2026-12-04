@@ -1,0 +1,84 @@
+# Automated security regression (Shift-Left): the project's end-to-end security checks run
+# against freshly deployed stands on every push.
+#   prod stand (https://127.0.0.1:9443, security/tls/): every secure expectation must hold -> BLOCKING.
+#   lab stand  (https://127.0.0.1:8443, vuln-lab build, all IFMS_LAB_VULNS, header variant
+#   hsts-before): report which controlled defects the suite detects -> artifact only.
+# Both stands are tested over HTTPS with a throwaway self-signed localhost certificate that the
+# client trusts via NODE_EXTRA_CA_CERTS (TLS verification is not disabled).
+# Step -> OWASP ASVS 5.0.0 mapping and reports: security/tools/regression/run-regression.mjs
+name: Security regression
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-regression-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    name: Security regression (e2e, prod gate + lab report)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install e2e dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - name: Generate ephemeral secrets (.env)
+        run: |
+          sh scripts/gen-env.sh > /dev/null
+          echo "::add-mask::$(grep '^SEED_DEMO_PASSWORD=' .env | cut -d= -f2-)"
+
+      - name: Throwaway localhost TLS certificate
+        run: |
+          bash security/lab/header-variants/gen-cert.sh
+          bash security/tls/export-ca.sh "$RUNNER_TEMP/ifms-local-ca.crt"
+          echo "NODE_EXTRA_CA_CERTS=$RUNNER_TEMP/ifms-local-ca.crt" >> "$GITHUB_ENV"
+
+      - name: Deploy production stand (HTTPS front)
+        run: |
+          docker compose -f docker-compose.yml -f security/tls/docker-compose.tls.yml up -d --build --wait
+          docker compose --profile tools run --rm seed
+      - name: Regression on prod (blocking)
+        run: |
+          export IFMS_DEMO_PASSWORD="$(grep '^SEED_DEMO_PASSWORD=' .env | cut -d= -f2-)"
+          node security/tools/regression/run-regression.mjs prod https://127.0.0.1:9443
+
+      - name: Deploy vulnerable lab stand (HTTPS front, hsts-before)
+        if: always()
+        run: |
+          IFMS_HEADER_VARIANT=hsts-before docker compose -f docker-compose.lab.yml             -f security/lab/header-variants/docker-compose.header-variants.yml up -d --build --wait
+          docker compose -f docker-compose.lab.yml --profile tools run --rm seed-lab
+      - name: Regression on lab (report, not blocking)
+        if: always()
+        run: |
+          export IFMS_DEMO_PASSWORD="$(grep '^SEED_DEMO_PASSWORD=' .env | cut -d= -f2-)"
+          node security/tools/regression/run-regression.mjs lab https://127.0.0.1:8443
+          cat security/reports/regression/regression-lab.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload regression reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: security-regression
+          path: security/reports/regression/
+      - name: Tear down
+        if: always()
+        run: |
+          docker compose -f docker-compose.yml -f security/tls/docker-compose.tls.yml --profile tools down -v
+          docker compose -f docker-compose.lab.yml -f security/lab/header-variants/docker-compose.header-variants.yml --profile tools down -v

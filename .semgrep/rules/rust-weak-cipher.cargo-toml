@@ -1,0 +1,10 @@
+# Semgrep rule test file for ifms-cargo-weak-cipher-crate (Cargo.toml syntax).
+[dependencies]
+# ruleid: ifms-cargo-weak-cipher-crate
+ecb = "0.1"
+# ruleid: ifms-cargo-weak-cipher-crate
+des = "0.8"
+# ok: ifms-cargo-weak-cipher-crate
+aes-gcm = "0.10"
+# ok: ifms-cargo-weak-cipher-crate
+argon2 = "0.5"

@@ -1,0 +1,24 @@
+rules:
+  - id: ifms-rust-json-built-with-format
+    languages: [rust]
+    severity: ERROR
+    message: >-
+      JSON text is built with format!() (string interpolation). Interpolated values are not
+      escaped, so quotes or brackets in them change the structure of the document (JSON
+      injection). Build JSON with serde_json::json!() or serialize a struct with serde.
+    metadata:
+      category: security
+      cwe: "CWE-116: Improper Encoding or Escaping of Output"
+      owasp: "A05:2025 - Injection"
+      asvs: "5.0.0 V1.2.3"
+      confidence: MEDIUM
+      limitations: >-
+        Syntactic: recognises format strings that start like a JSON object or array literal
+        ({{"..." or ["...); JSON assembled piece by piece with push_str is not detected.
+    patterns:
+      - pattern-either:
+          - pattern: format!($FMT, ...)
+          - pattern: write!($W, $FMT, ...)
+      - metavariable-regex:
+          metavariable: $FMT
+          regex: ^r?#*"\s*(\{\{|\[)\s*\\?"

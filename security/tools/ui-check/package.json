@@ -1,0 +1,12 @@
+{
+  "name": "ifms-ui-check",
+  "private": true,
+  "type": "module",
+  "description": "Real-browser UI verification (Playwright/Chromium). Kept outside the frontend dependencies on purpose.",
+  "scripts": {
+    "check": "node ui-check.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.65.1"
+  }
+}

@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package ifms.v1;
+
+// Inventory balances and stock movements (receiving / issuing).
+// Every change runs in one database transaction; balances can never become negative.
+service InventoryService {
+  rpc ListBalances(ListBalancesRequest) returns (ListBalancesResponse);
+  rpc ReceiveStock(ReceiveStockRequest) returns (ReceiveStockResponse);
+  rpc IssueStock(IssueStockRequest) returns (IssueStockResponse);
+  rpc ListMovements(ListMovementsRequest) returns (ListMovementsResponse);
+}
+
+message InventoryBalance {
+  string id = 1;
+  string warehouse_id = 2;
+  string warehouse_code = 3;
+  string product_id = 4;
+  string product_sku = 5;
+  string product_name = 6;
+  int32 quantity = 7;
+  string updated_at = 8;
+}
+
+enum MovementType {
+  MOVEMENT_TYPE_UNSPECIFIED = 0;
+  MOVEMENT_TYPE_RECEIPT = 1;
+  MOVEMENT_TYPE_ISSUE = 2;
+}
+
+message StockMovement {
+  string id = 1;
+  string warehouse_id = 2;
+  string warehouse_code = 3;
+  string product_id = 4;
+  string product_sku = 5;
+  MovementType movement_type = 6;
+  int32 quantity = 7;
+  // Empty when the movement is not linked to an order.
+  string order_id = 8;
+  string note = 9;
+  string created_by_email = 10;
+  string created_at = 11;
+}
+
+message ListBalancesRequest {
+  // Optional filter.
+  string warehouse_id = 1;
+}
+
+message ListBalancesResponse {
+  repeated InventoryBalance balances = 1;
+}
+
+message ReceiveStockRequest {
+  string warehouse_id = 1;
+  string product_id = 2;
+  // 1..1_000_000
+  int32 quantity = 3;
+  string note = 4;
+}
+
+message ReceiveStockResponse {
+  InventoryBalance balance = 1;
+  StockMovement movement = 2;
+}
+
+message IssueStockRequest {
+  string warehouse_id = 1;
+  string product_id = 2;
+  // 1..1_000_000; FAILED_PRECONDITION if the balance is insufficient.
+  int32 quantity = 3;
+  string note = 4;
+}
+
+message IssueStockResponse {
+  InventoryBalance balance = 1;
+  StockMovement movement = 2;
+}
+
+message ListMovementsRequest {
+  string warehouse_id = 1;
+  string product_id = 2;
+  // 1..500, default 100.
+  int32 limit = 3;
+}
+
+message ListMovementsResponse {
+  repeated StockMovement movements = 1;
+}

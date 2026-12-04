@@ -1,0 +1,51 @@
+rules:
+  - id: ifms-rust-sqlx-query-built-with-format
+    languages: [rust]
+    severity: ERROR
+    message: >-
+      SQL text is built with format!() (string interpolation) and passed to a SQLx query
+      function. Untrusted values interpolated into SQL allow SQL injection. Use a constant
+      SQL string with positional bind parameters ($1, $2, ...) and `.bind(value)`.
+    metadata:
+      category: security
+      cwe: "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp: "A05:2025 - Injection"
+      experiment: EXP-01
+      confidence: MEDIUM
+      references:
+        - https://top10.owasp.org/2025/A05_2025-Injection/
+        - https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+      limitations: >-
+        Pattern-based (syntactic) rule, not taint analysis: it does not prove that the
+        interpolated value is attacker-controlled, and it does not follow SQL strings across
+        function boundaries.
+    patterns:
+      - pattern-either:
+          # format!() directly as the query argument
+          - pattern: $QUERY(&format!(...))
+          - pattern: $QUERY(format!(...).as_str())
+          # the AssertSqlSafe escape hatch wrapping dynamic SQL (sqlx 0.9+)
+          - patterns:
+              - pattern-either:
+                  - pattern: $QUERY($ASSERT(format!(...)))
+                  - pattern: $QUERY($ASSERT(format!(...).as_str()))
+              - metavariable-regex:
+                  metavariable: $ASSERT
+                  regex: ^(sqlx::)?AssertSqlSafe$
+          # format!() assigned to a variable that is later used as the query
+          - patterns:
+              - pattern-inside: |
+                  let $SQL = format!(...);
+                  ...
+              - pattern-either:
+                  - pattern: $QUERY(&$SQL)
+                  - pattern: $QUERY($SQL.as_str())
+                  - patterns:
+                      - pattern: $QUERY($ASSERT($SQL))
+                      - metavariable-regex:
+                          metavariable: $ASSERT
+                          regex: ^(sqlx::)?AssertSqlSafe$
+      # sqlx::query, sqlx::query_as, sqlx::query_scalar (with or without turbofish / import)
+      - metavariable-regex:
+          metavariable: $QUERY
+          regex: ^(sqlx::)?query(_as|_scalar)?(::<.*>)?$

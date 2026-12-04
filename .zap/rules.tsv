@@ -1,0 +1,8 @@
+# ZAP baseline rule configuration (ZAP 2.17.0). Format: <id><TAB><IGNORE|INFO|WARN|FAIL><TAB>(name)
+# FAIL = confirmed, deterministic security-header controls that this project enforces.
+# Rules not listed keep the default (WARN) and are triaged manually (see security/pipeline/triage-policy.md).
+10020	FAIL	(Anti-clickjacking Header)
+10021	FAIL	(X-Content-Type-Options Header Missing)
+10038	FAIL	(Content Security Policy (CSP) Header Not Set)
+10063	FAIL	(Permissions Policy Header Not Set)
+90004	FAIL	(Insufficient Site Isolation Against Spectre Vulnerability)

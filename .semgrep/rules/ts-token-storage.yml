@@ -1,0 +1,33 @@
+rules:
+  - id: ifms-ts-web-storage-write
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Data is written to localStorage/sessionStorage. Access tokens must be kept in memory
+      only: web storage is readable by any script running on the origin (e.g. after XSS).
+    metadata:
+      category: security
+      cwe: "CWE-922: Insecure Storage of Sensitive Information"
+      owasp: "A07:2025 - Authentication Failures"
+      confidence: LOW
+      limitations: Flags every write, including non-sensitive data; requires manual triage.
+    pattern-either:
+      - pattern: localStorage.setItem(...)
+      - pattern: sessionStorage.setItem(...)
+      - pattern: window.localStorage.setItem(...)
+      - pattern: window.sessionStorage.setItem(...)
+      - pattern: localStorage[$K] = $V
+      - pattern: sessionStorage[$K] = $V
+
+  - id: ifms-react-dangerously-set-inner-html
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      dangerouslySetInnerHTML renders raw HTML and can lead to XSS if the content is not
+      sanitized. Prefer rendering text via JSX.
+    metadata:
+      category: security
+      cwe: "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp: "A05:2025 - Injection"
+      confidence: LOW
+    pattern: <$EL dangerouslySetInnerHTML={...} />

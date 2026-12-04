@@ -1,0 +1,112 @@
+syntax = "proto3";
+
+package ifms.v1;
+
+import "ifms/v1/auth.proto";
+
+// Account management. Every RPC requires authentication. ListUsers, CreateUser and
+// SetUserActive require the "users:manage" permission (ADMIN) and only ever act on the
+// caller's own organization (no organization id is accepted from the client).
+// ChangePassword is available to every authenticated user for their own account.
+service UserService {
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
+  // Creates an account with a server-generated random initial password, returned ONCE in
+  // the response. The password expires after 24 h and must be changed at first login.
+  rpc CreateUser(CreateUserRequest) returns (CreateUserResponse);
+  // Disables or re-enables an account; a disabled account loses access immediately.
+  rpc SetUserActive(SetUserActiveRequest) returns (SetUserActiveResponse);
+  // Requires the current password. Invalidates every earlier session of the user,
+  // including the current one: the client must sign in again.
+  rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
+  // Own account, two-step verification with an authenticator app (TOTP, RFC 6238).
+  // Requires the current password; returns a NEW secret (QR code + text). Nothing changes
+  // until ConfirmTotpEnrollment proves that the app produces valid codes.
+  rpc StartTotpEnrollment(StartTotpEnrollmentRequest) returns (StartTotpEnrollmentResponse);
+  // Activates TOTP and returns 10 one-time recovery codes, shown ONCE (stored hashed).
+  rpc ConfirmTotpEnrollment(ConfirmTotpEnrollmentRequest) returns (ConfirmTotpEnrollmentResponse);
+  // Requires the current password AND a current TOTP or recovery code.
+  rpc DisableTotp(DisableTotpRequest) returns (DisableTotpResponse);
+  // ADMIN ("users:manage"), own organization only: removes the second factor of an account
+  // whose phone and recovery codes are lost; the user must enrol again.
+  rpc ResetUserMfa(ResetUserMfaRequest) returns (ResetUserMfaResponse);
+}
+
+message User {
+  string id = 1;
+  string email = 2;
+  string display_name = 3;
+  Role role = 4;
+  bool is_active = 5;
+  bool must_change_password = 6;
+  // RFC 3339, UTC.
+  string created_at = 7;
+  bool mfa_enabled = 8;
+}
+
+message ListUsersRequest {}
+
+message ListUsersResponse {
+  repeated User users = 1;
+}
+
+message CreateUserRequest {
+  string email = 1;
+  string display_name = 2;
+  Role role = 3;
+}
+
+message CreateUserResponse {
+  User user = 1;
+  // Shown to the administrator once; never stored in plain text or logged.
+  string initial_password = 2;
+  // Initial password expiry as Unix time (seconds).
+  int64 initial_password_expires_at = 3;
+}
+
+message SetUserActiveRequest {
+  string user_id = 1;
+  bool active = 2;
+}
+
+message SetUserActiveResponse {}
+
+message ChangePasswordRequest {
+  string current_password = 1;
+  string new_password = 2;
+}
+
+message ChangePasswordResponse {}
+
+message StartTotpEnrollmentRequest {
+  string current_password = 1;
+}
+
+message StartTotpEnrollmentResponse {
+  // otpauth://totp/IFMS:<email>?secret=...&issuer=IFMS (the content of the QR code).
+  string otpauth_uri = 1;
+  // The same secret in base32, for manual entry in the app.
+  string secret_base32 = 2;
+  // QR code of otpauth_uri as an SVG document.
+  string qr_svg = 3;
+}
+
+message ConfirmTotpEnrollmentRequest {
+  string code = 1;
+}
+
+message ConfirmTotpEnrollmentResponse {
+  repeated string recovery_codes = 1;
+}
+
+message DisableTotpRequest {
+  string current_password = 1;
+  string code = 2;
+}
+
+message DisableTotpResponse {}
+
+message ResetUserMfaRequest {
+  string user_id = 1;
+}
+
+message ResetUserMfaResponse {}

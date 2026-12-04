@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+package ifms.v1;
+
+// Audit log (ADMIN only, own organization only).
+service AuditService {
+  rpc ListAuditLogs(ListAuditLogsRequest) returns (ListAuditLogsResponse);
+}
+
+message AuditLogEntry {
+  string id = 1;
+  // Empty for events without a user.
+  string user_id = 2;
+  string user_email = 3;
+  string action = 4;
+  string resource_type = 5;
+  string resource_id = 6;
+  // JSON object with non-sensitive details.
+  string details_json = 7;
+  string created_at = 8;
+}
+
+message ListAuditLogsRequest {
+  // Optional exact action filter, e.g. "PRODUCT_CREATED".
+  string action = 1;
+  // 1..500, default 200.
+  int32 limit = 2;
+}
+
+message ListAuditLogsResponse {
+  repeated AuditLogEntry entries = 1;
+}
+
+// Simple dashboard statistics for the caller's organization (all roles).
+service DashboardService {
+  rpc GetDashboardStats(GetDashboardStatsRequest) returns (GetDashboardStatsResponse);
+}
+
+message GetDashboardStatsRequest {}
+
+message GetDashboardStatsResponse {
+  int64 product_count = 1;
+  int64 warehouse_count = 2;
+  int64 inventory_record_count = 3;
+  int64 order_count = 4;
+  int64 total_units_in_stock = 5;
+  int64 open_order_count = 6;
+}

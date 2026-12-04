@@ -1,0 +1,3 @@
+# Documented Trivy exceptions (security/pipeline/triage-policy.md; duplicated in triage-log.md).
+# None at the moment. T-14 (CVE-2026-84782, libssl3 in the backend base image) was closed on
+# 2026-11-29 by removing OpenSSL from the image (distroless base-nossl-debian12, see T-15).

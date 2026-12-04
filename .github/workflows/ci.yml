@@ -1,0 +1,98 @@
+# Build quality gate + automated security tests (EXP-06 JWT, EXP-05 BOLA regression, lockout).
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (fmt, clippy, tests)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ifms
+          POSTGRES_PASSWORD: ci-ephemeral-db
+          POSTGRES_DB: ifms
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ifms -d ifms"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      # Ephemeral CI-only database, not a real credential.
+      DATABASE_URL: postgres://ifms:ci-ephemeral-db@localhost:5432/ifms
+      CARGO_TERM_COLOR: always
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      # Keep the vulnerable-lab code compiling without shipping it in the production image.
+      - name: Clippy (vuln-lab feature)
+        run: cargo clippy --all-targets --features vuln-lab -- -D warnings
+      - name: Tests (unit + JWT/EXP-06 + BOLA/EXP-05 regression + lockout)
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test 2>&1 | tee ../cargo-test-output.txt
+      # The same suite on the vuln-lab build plus tests/lab_flags.rs (each lab defect is live).
+      - name: Tests (vuln-lab feature)
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --features vuln-lab 2>&1 | tee ../cargo-test-lab-output.txt
+      - name: Upload test output
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cargo-test-output
+          path: |
+            cargo-test-output.txt
+            cargo-test-lab-output.txt
+
+  frontend:
+    name: Frontend (generated code, buf lint, eslint, build)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Generated TS code is up to date with proto/
+        run: |
+          pnpm gen
+          git diff --exit-code -- src/gen
+      - name: Protobuf lint
+        run: pnpm exec buf lint ../proto
+      - run: pnpm lint
+      - run: pnpm build

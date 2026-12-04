@@ -1,0 +1,12 @@
+# Paths excluded from the regular (gating) Semgrep scan.
+# Rule unit-test files intentionally contain vulnerable patterns.
+.semgrep/
+# Reference copies of controlled defects (scanned explicitly in experiments, see security/fixtures/README.md).
+security/fixtures/
+# Intentionally insecure lab code (feature "vuln-lab"); scanned explicitly in experiments.
+backend/src/lab/
+# Generated code and dependencies.
+frontend/src/gen/
+node_modules/
+backend/target/
+frontend/dist/

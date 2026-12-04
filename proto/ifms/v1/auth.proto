@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package ifms.v1;
+
+// Authentication. Login is the only public RPC here; every other RPC requires the access
+// token. Login delivers it ONLY as an HttpOnly session cookie (Set-Cookie
+// "__Host-ifms_session", Secure, SameSite=Strict); the browser sends it automatically.
+// Non-browser API clients may instead send "authorization: Bearer <access token>".
+// No refresh tokens: after expiration (15 min) the client must log in again.
+service AuthService {
+  // With two-step verification enabled, a correct password does NOT start a session: the
+  // response carries mfa_required + mfa_challenge_id for the second step.
+  rpc Login(LoginRequest) returns (LoginResponse);
+  // Public. Second login step: the current code of the authenticator app (TOTP) or one of
+  // the one-time recovery codes; on success sets the session cookie.
+  rpc VerifyLoginCode(VerifyLoginCodeRequest) returns (LoginResponse);
+  // Public. Self-registration of a NEW organization with its first administrator. Nothing
+  // is created until the e-mailed code is confirmed. For an e-mail that already has an
+  // account the response looks the same (no account enumeration); that mailbox gets a
+  // notice instead of a code.
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+  // Public. Creates the organization and the administrator account.
+  rpc ConfirmRegistration(ConfirmRegistrationRequest) returns (ConfirmRegistrationResponse);
+  // Revokes the current access token (its jti) until it expires.
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+  // Returns the caller's CURRENT role and organization, loaded from the database.
+  rpc WhoAmI(WhoAmIRequest) returns (WhoAmIResponse);
+}
+
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  ROLE_ADMIN = 1;
+  ROLE_OPERATOR = 2;
+  ROLE_VIEWER = 3;
+}
+
+message CurrentUser {
+  string user_id = 1;
+  string email = 2;
+  string display_name = 3;
+  Role role = 4;
+  string organization_id = 5;
+  string organization_name = 6;
+  // Permission codes granted by the role (for UI hints only; the backend enforces them).
+  repeated string permissions = 7;
+  // True for an account created with an initial password: until it is changed
+  // (UserService.ChangePassword) every other RPC except WhoAmI/Logout is refused.
+  bool must_change_password = 8;
+  // Two-step verification (authenticator app) is required at login.
+  bool mfa_enabled = 9;
+}
+
+message LoginRequest {
+  string email = 1;
+  string password = 2;
+}
+
+message LoginResponse {
+  // The token is no longer returned in the body (it is set as an HttpOnly cookie).
+  reserved 1, 2;
+  reserved "access_token", "token_type";
+  // Session expiration as Unix time (seconds).
+  int64 expires_at = 3;
+  int64 expires_in_seconds = 4;
+  CurrentUser user = 5;
+  // Set when the password was correct and the second factor is still required; then no
+  // session cookie is issued and user/expires_* are empty.
+  bool mfa_required = 6;
+  string mfa_challenge_id = 7;
+  reserved 8;
+  reserved "mfa_masked_email";
+}
+
+message VerifyLoginCodeRequest {
+  string challenge_id = 1;
+  // 6-digit TOTP code, or a recovery code ("xxxx-xxxx").
+  string code = 2;
+}
+
+message RegisterRequest {
+  string organization_name = 1;
+  string display_name = 2;
+  string email = 3;
+  string password = 4;
+}
+
+message RegisterResponse {
+  string challenge_id = 1;
+  string masked_email = 2;
+}
+
+message ConfirmRegistrationRequest {
+  string challenge_id = 1;
+  string code = 2;
+}
+
+message ConfirmRegistrationResponse {}
+
+message LogoutRequest {}
+
+message LogoutResponse {}
+
+message WhoAmIRequest {}
+
+message WhoAmIResponse {
+  CurrentUser user = 1;
+  // Expiration of the current session token as Unix time (seconds); lets the browser
+  // restore the session after a page reload without ever seeing the token.
+  int64 expires_at = 2;
+}

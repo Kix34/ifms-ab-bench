@@ -1,0 +1,47 @@
+# DAST after test deployment: deploys the isolated Docker Compose stack inside the runner
+# and runs the OWASP ZAP Baseline (passive) scan against it.
+name: DAST (ZAP baseline)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "frontend/**"
+      - "backend/**"
+      - "docker-compose.yml"
+      - ".zap/**"
+      - "security/experiments/**"
+      - "security/scripts/run-zap-baseline.sh"
+      - ".github/workflows/dast.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dast-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  zap-baseline:
+    name: DAST - ZAP baseline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Generate ephemeral secrets (.env)
+        run: sh scripts/gen-env.sh
+      - name: Deploy test environment
+        run: docker compose up -d --build --wait postgres backend
+      - name: ZAP baseline (blocking on FAIL rules in .zap/rules.tsv)
+        run: bash security/scripts/run-zap-baseline.sh ci
+      - name: Upload ZAP report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: zap-report
+          path: security/reports/ci/zap/
+      - name: Tear down
+        if: always()
+        run: docker compose --profile tools down -v

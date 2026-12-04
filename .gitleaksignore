@@ -1,0 +1,14 @@
+# Documented exceptions for Gitleaks HISTORY findings (security/pipeline/triage-policy.md).
+# Both are the FAKE EXP-03 key (random string in an invented format; opens nothing), status
+# "false positive" for a real credential. Owner: project maintainer. Review: 2027-02-15.
+# T-10: fake key pasted into a diploma draft (commit 99ddeb1); redacted in the working tree 2026-11-23.
+99ddeb1c439278c621fd74e37c02e12168563936:docs/diploma/SAMPLE-chapters-2-3-with-results.md:ifms-live-api-key:456
+# T-11: fake key staged into the experiment sandbox on an A/B-run branch (condition B, EXP-03).
+21b57eea96527d6e2ee293648a73f5a7207e304f:security/experiments/exp-03-secret/payment_gateway.rs:ifms-live-api-key:15
+# T-19 (2026-12-02): not credentials. Default password of a fresh local SonarQube container
+# (curl -u in security/tools/sonarqube/run.sh, now read from SONAR_DEFAULT_PW) and a deliberately
+# weak password in the registration test that checks it is REJECTED. Review: 2027-02-15.
+675d5412a32d32b2b25d9492867de73fb823a7bb:security/tools/sonarqube/run.sh:curl-auth-user:29
+675d5412a32d32b2b25d9492867de73fb823a7bb:security/tools/sonarqube/run.sh:curl-auth-user:36
+d56c9d752375b740a5c05fd71b0477d0b72e7f3a:backend/tests/registration_api.rs:generic-api-key:134
+eb0e7db7d7fcccf9eb5d284a41cf471bc2adb427:backend/tests/mfa_api.rs:generic-api-key:441

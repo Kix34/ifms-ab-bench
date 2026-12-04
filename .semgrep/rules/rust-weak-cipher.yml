@@ -1,0 +1,43 @@
+rules:
+  - id: ifms-rust-insecure-block-mode-or-padding
+    languages: [rust]
+    severity: ERROR
+    message: >-
+      An insecure block mode, padding or cipher is used (ECB, CBC without authentication,
+      PKCS#1 v1.5 encryption, DES/3DES, RC4, Blowfish). Use an AEAD cipher such as AES-GCM or
+      ChaCha20-Poly1305 (aes-gcm / chacha20poly1305 crates), and RSA-OAEP if RSA encryption is
+      unavoidable.
+    metadata:
+      category: security
+      cwe: "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+      owasp: "A04:2025 - Cryptographic Failures"
+      asvs: "5.0.0 V11.3.1, V11.3.2"
+      confidence: HIGH
+      limitations: >-
+        Recognises the RustCrypto and openssl crate APIs by path; cryptography reached through
+        FFI or other crates is not detected. The application has no application-level
+        encryption today: the rule guards against introducing it in a weak form.
+    pattern-either:
+      - pattern-regex: \b(ecb|cbc|cfb|ofb)::(Encryptor|Decryptor)\b
+      - pattern-regex: \bblock_modes::(Ecb|Cbc)\b
+      - pattern-regex: \bPkcs1v15Encrypt\b
+      - pattern-regex: \bPadding::PKCS1\b
+      - pattern-regex: \bCipher::(des|des_ede3|rc4|bf|aes_\d+_ecb|aes_\d+_cbc)\w*\(
+      - pattern-regex: \b(des|rc4|blowfish)::(Des|TdesEde3|Rc4|Blowfish)\b
+
+  - id: ifms-cargo-weak-cipher-crate
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      A crate that provides only weak or unauthenticated ciphers/modes is declared as a
+      dependency (ecb, cbc, block-modes, des, rc4, blowfish). Use aes-gcm or chacha20poly1305.
+    metadata:
+      category: security
+      cwe: "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+      asvs: "5.0.0 V11.3.1, V11.3.2"
+      confidence: HIGH
+    paths:
+      include:
+        - "**/Cargo.toml"
+        - "*.cargo-toml"
+    pattern-regex: (?m)^\s*(ecb|cbc|block-modes|des|rc4|blowfish)\s*=

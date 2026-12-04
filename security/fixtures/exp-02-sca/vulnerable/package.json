@@ -1,0 +1,9 @@
+{
+  "name": "ifms-exp02-vulnerable",
+  "version": "1.0.0",
+  "private": true,
+  "description": "EXP-02 controlled SCA fixture (vulnerable). Not used by the IFMS application.",
+  "dependencies": {
+    "lodash": "4.17.20"
+  }
+}

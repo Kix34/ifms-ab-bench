@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package ifms.v1;
+
+// HealthService verifies the full communication path
+// browser -> gRPC-Web -> Tonic -> SQLx -> PostgreSQL.
+// Public RPC: returns no tenant data.
+service HealthService {
+  rpc Check(CheckRequest) returns (CheckResponse);
+}
+
+message CheckRequest {}
+
+message CheckResponse {
+  // "SERVING" when the backend and database are reachable, "DEGRADED" otherwise.
+  string status = 1;
+  bool database_ok = 2;
+  // Latest applied SQLx migration version (0 if unknown).
+  int64 schema_version = 3;
+  // Server time in RFC 3339 format (UTC).
+  string server_time = 4;
+  // Non-empty ONLY on the intentionally insecure lab build (feature "vuln-lab"):
+  // lists the active demonstration vulnerabilities so the UI can show a warning banner.
+  // Always empty in the production build.
+  repeated string lab_vulnerabilities = 5;
+}

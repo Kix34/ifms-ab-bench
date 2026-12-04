@@ -1,0 +1,9 @@
+req_id,state,origin,method,evidence_summary,evidence_ref
+V6.3.3,met,app,test,"Друга перевірка обов'язкова після ввімкнення: пароль без коду не відкриває сесію","backend/tests/mfa_api.rs password_alone_gives_no_session_and_codes_work_once; frontend/scripts/mfa-e2e.ts"
+V6.5.1,violated,lab:mfa-replay,test,"Lab: використаний код TOTP приймається повторно; prod відхиляє","backend/tests/lab_flags.rs mfa_replay_accepts_a_used_totp_code_again; backend/tests/mfa_api.rs; frontend/scripts/mfa-e2e.ts"
+V6.5.2,met,app,test,"Резервні коди (близько 44 біт ентропії) зберігаються лише як хеші Argon2id із сіллю","backend/tests/mfa_api.rs enrolment_needs_the_password_and_a_valid_code (assert $argon2id$)"
+V6.5.3,met,app,code,"Секрет TOTP і резервні коди генеруються CSPRNG (getrandom); тестом не перевіряється, лише переглядом коду","backend/src/auth/totp.rs random_bytes"
+V6.5.4,met,app,test,"Резервні коди: 9 символів з алфавіту 31 знак (понад 20 біт)","backend/src/auth/totp.rs test recovery_codes_format_and_normalisation"
+V6.5.5,violated,lab:mfa-window,test,"Lab: код приймається у вікні ±5 хв замість кроку 30 с ±1; prod відхиляє","backend/tests/lab_flags.rs mfa_window_accepts_a_code_minutes_away; without_mfa_window_the_same_code_is_refused; frontend/scripts/mfa-e2e.ts"
+V6.6.2,met,app,test,"Другий крок входу прив'язаний до своєї спроби входу і діє 5 хв","backend/tests/mfa_api.rs expired_challenge_is_rejected"
+V6.6.3,met,app,test,"Обмеження помилкових кодів: 5 на спробу, 10 за 15 хв на обліковий запис","backend/tests/mfa_api.rs challenge_dies_after_five_wrong_codes; wrong_codes_are_limited_across_logins"

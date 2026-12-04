@@ -1,0 +1,37 @@
+# Gitleaks configuration for IFMS (gitleaks v8.30.1).
+# Extends the built-in default ruleset with a project-specific rule.
+
+title = "IFMS gitleaks configuration"
+
+[extend]
+useDefault = true
+
+# Project-specific credential format. EXP-03 uses a FAKE key in this format; real keys
+# would follow the same format, so the rule is also a genuine control.
+[[rules]]
+id = "ifms-live-api-key"
+description = "IFMS service API key (ifms_live_ + 32 alphanumerics)"
+regex = '''\bifms_live_[A-Za-z0-9]{32}\b'''
+keywords = ["ifms_live_"]
+tags = ["key", "ifms", "EXP-03"]
+
+# Paths that must not fail the gating scan:
+#  - security/fixtures/: reference copies of controlled defects (scanned explicitly after
+#    staging into security/experiments/, which is NOT allowlisted);
+#  - build output and dependencies (dir mode only; never committed).
+[allowlist]
+description = "Controlled-defect reference fixtures and build artifacts"
+paths = [
+  '''(^|/)security/fixtures/''',
+  '''(^|/)backend/target/''',
+  '''(^|/)node_modules/''',
+  '''(^|/)frontend/dist/''',
+  '''(^|/)security/reports/''',
+  # Raw outputs of the ASVS-coverage research runs (same role as security/reports/): scanner
+  # reports and third-party rule snapshots (Semgrep registry) that contain SAMPLE secrets.
+  '''(^|/)research/asvs-coverage/evidence/''',
+  '''(^|/)research/asvs-coverage/v2/evidence/''',
+  # Level-2/3 runs: ZAP message exports (passwords and session JWTs redacted), Semgrep registry
+  # snapshots with SAMPLE secrets, test outputs.
+  '''(^|/)research/asvs-coverage/v2/evidence-level2/''',
+]

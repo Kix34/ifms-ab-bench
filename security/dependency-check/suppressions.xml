@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Dependency-Check suppressions: ONLY triaged findings with a documented justification,
+  owner and review date (see security/pipeline/triage-policy.md). Empty = no exceptions.
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+</suppressions>

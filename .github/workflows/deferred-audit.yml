@@ -1,0 +1,76 @@
+# Condition A of the experiment ("deferred security testing"): ALL checks are executed once,
+# manually, at the end of the development cycle. Same tools, versions and configuration as the
+# Shift-Left workflows; only the trigger differs.
+name: Deferred security audit (condition A)
+
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        description: Report label
+        required: true
+        default: deferred
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      # The free-text input is never interpolated into a script (${{ }} in run: = shell injection):
+      # it is passed through env and accepted only as a plain report label.
+      - name: Validate report label
+        id: label
+        env:
+          LABEL: ${{ inputs.label }}
+        run: |
+          if ! printf '%s' "$LABEL" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'; then
+            echo "::error::label must match ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"; exit 1
+          fi
+          echo "value=$LABEL" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit@0.23.0
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Week id
+        id: week
+        run: echo "id=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/dc-data
+          key: dependency-check-13.0.0-${{ steps.week.outputs.id }}
+          restore-keys: dependency-check-13.0.0-
+      - name: Generate ephemeral secrets (.env)
+        run: sh scripts/gen-env.sh
+      - name: Deploy test environment
+        run: docker compose up -d --build --wait postgres backend
+      - name: Run all checks
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+          DC_DATA_DIR: /home/runner/dc-data
+          LABEL: ${{ steps.label.outputs.value }}
+        run: bash security/scripts/run-all.sh "$LABEL"
+      - name: Summary
+        if: always()
+        env:
+          LABEL: ${{ steps.label.outputs.value }}
+        run: cat "security/reports/$LABEL/summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: deferred-audit-${{ steps.label.outputs.value }}
+          path: security/reports/${{ steps.label.outputs.value }}/
+      - name: Tear down
+        if: always()
+        run: docker compose --profile tools down -v

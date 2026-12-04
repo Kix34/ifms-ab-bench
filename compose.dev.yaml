@@ -1,0 +1,20 @@
+# Development override: exposes PostgreSQL and the gRPC port on the loopback interface ONLY,
+# (default host ports 15432 / 15051: on Windows 5432 is often taken by a local
+# PostgreSQL and 50000-50059 is a reserved Hyper-V range), so `cargo run` / `pnpm dev` / grpcurl on the host can reach them.
+# Usage: docker compose -f docker-compose.yml -f compose.dev.yaml up -d postgres backend
+#
+# Note: the "db" network is internal, so publishing a port from it requires attaching
+# postgres to a non-internal network as well.
+
+services:
+  postgres:
+    networks: [db, devhost]
+    ports:
+      - "127.0.0.1:${IFMS_DEV_PG_PORT:-15432}:5432"
+
+  backend:
+    ports:
+      - "127.0.0.1:${IFMS_DEV_GRPC_PORT:-15051}:50051"
+
+networks:
+  devhost: {}

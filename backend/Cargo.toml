@@ -1,0 +1,47 @@
+[package]
+name = "ifms-backend"
+version = "0.1.0"
+edition = "2024"
+
+# "vuln-lab" compiles the intentionally insecure demonstration code in src/lab/.
+# It is OFF by default: the production image and the main-branch CI build never include it.
+# Enable only for the local vulnerable lab (docker-compose.lab.yml). See security/lab/README.md.
+[features]
+default = []
+vuln-lab = ["dep:axum"]
+
+[dependencies]
+anyhow = "1"
+argon2 = "0.6"
+base64 = "0.22"
+chrono = "0.4"
+getrandom = "0.4"
+http = "1"
+# SMTP for e-mail codes (MFA, registration): rustls + webpki roots, no OpenSSL in the image.
+lettre = { version = "0.11.24", default-features = false, features = ["builder", "smtp-transport", "hostname", "tokio1", "tokio1-rustls", "ring", "webpki-roots"] }
+jsonwebtoken ={ version = "12", default-features = false, features = ["rust_crypto"] }
+prost = "0.14"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "postgres", "uuid", "chrono", "migrate", "macros", "json"] }
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "fs"] }
+tonic = "0.14"
+tonic-prost = "0.14"
+tonic-web = "0.14"
+tower = "0.5"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v4"] }
+hmac = "0.12"
+sha1 = "0.10"
+aes-gcm = "0.10"
+# Lab-only JSON transport for the DAST transport experiment (src/lab/json_api.rs); the same
+# axum version tonic already uses internally.
+axum = { version = "0.8", optional = true, default-features = false, features = ["json"] }
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+
+[build-dependencies]
+protox = "0.10"
+tonic-prost-build = "0.14"
