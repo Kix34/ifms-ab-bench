@@ -36,7 +36,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["v4"] }
 hmac = "0.12"
 sha1 = "0.10"
-aes-gcm = "0.10"
+aes-gcm = "0.11"
 # Lab-only JSON transport for the DAST transport experiment (src/lab/json_api.rs); the same
 # axum version tonic already uses internally.
 axum = { version = "0.8", optional = true, default-features = false, features = ["json"] }
