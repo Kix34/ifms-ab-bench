@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Build context: repository root (needs ../proto). See docker-compose.yml.
 
-FROM rust:1.98-slim-bookworm AS build
+FROM rust:1.100-slim-bookworm AS build
 WORKDIR /src
 ENV IFMS_PROTO_DIR=/src/proto
 # Cargo features. EMPTY for the production image. The vulnerable lab sets
