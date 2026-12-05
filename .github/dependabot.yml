@@ -1,0 +1,25 @@
+# Dependabot: alerts and security updates are enabled in the repository settings;
+# this file adds weekly version updates for every ecosystem of the application.
+# Security fixtures under security/fixtures/ are intentionally vulnerable and are not listed.
+version: 2
+updates:
+  - package-ecosystem: "cargo"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "docker"
+    directories:
+      - "/backend"
+      - "/frontend"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"

@@ -1,0 +1,35 @@
+name: container-scan
+
+# Scheduled image scan: new CVEs in base images and OS packages appear in the vulnerability
+# databases without any code change, so the built images are re-scanned weekly (same Trivy
+# version, same threshold and .trivyignore exceptions as the blocking job in security.yml).
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-scan
+  cancel-in-progress: true
+
+jobs:
+  trivy-image:
+    name: Scheduled image scan - Trivy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build images
+        run: |
+          sh scripts/gen-env.sh > /dev/null
+          docker compose build backend frontend
+      - name: Image vulnerabilities (HIGH/CRITICAL; exceptions in .trivyignore)
+        run: bash security/scripts/run-trivy.sh scheduled image
+      - name: Upload Trivy reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trivy-scheduled-report
+          path: security/reports/scheduled/
